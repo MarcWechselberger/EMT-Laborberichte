@@ -1,0 +1,123 @@
+% =============================================================================
+% Lab 2 – Teil 2: Herzfrequenz und Herzfrequenzvariabilität
+% Zum Einbinden in laborbericht.tex:  \input{Bericht_Teil2.tex}
+% Abbildungen liegen in Lab2/grafics (\gpath entsprechend setzen).
+% =============================================================================
+
+\subsection{Datengrundlage}
+
+Die Rohdaten wurden mit \cmd{Lab2Code1.ino} und \cmd{serialRead.ipynb} aufgenommen. Da der Sketch
+ohne Wartezeit abtastet, liegt die tatsächliche Abtastrate laut den \cmd{micros()}-Zeitstempeln bei
+$f_s \approx 5208$\,Hz (Nyquist-Frequenz $\approx 2604$\,Hz).
+Die erste 10-minütige Ruheaufnahme (\cmd{03-10min-liegen.csv}) enthielt kein EKG: Der ADC-Wert
+schwankte über die gesamte Aufnahme nur zwischen 299 und 304 Counts (Standardabweichung 0{,}5 Counts gegenüber
+13--19 Counts bei den übrigen Aufnahmen). Vermutlich war eine Elektrode bzw.\ ein Kabel nicht verbunden.
+Die Messung wurde daher wiederholt (\cmd{10min-liegen-2terversuch.csv}, 10\,min im Liegen). Ausgewertet wird
+der Abschnitt $t = 2$--$597$\,s; jeweils die ersten und letzten Sekunden entfallen wegen des Filter-Randeffekts.
+
+\subsection{Filterung}
+
+Für die Glättung wird ein Butterworth-Tiefpass 4.~Ordnung verwendet, nullphasig angewendet mit
+\cmd{filtfilt}. Die normierte Grenzfrequenz ist $W_n = 2 f_c / f_s$. Der in der Angabe genannte Bereich
+$W_n = 0{,}08$--$0{,}1$ gilt nur für $f_s = 1000$\,Hz; bei unserer Abtastrate entspräche $W_n = 0{,}08$
+einer Grenzfrequenz von über 200\,Hz. Tabelle~\ref{tab:filter} vergleicht deshalb verschiedene Grenzfrequenzen.
+Gewählt wurde $f_c = 40$\,Hz ($W_n = 0{,}0154$): Bei dieser Grenzfrequenz wird das Rauschen oberhalb von 40\,Hz
+(inkl.\ 50-Hz-Netzbrummen) unterdrückt, die R-Zacke behält aber praktisch ihre volle Amplitude ($>99$\,\%). Bei 20\,Hz
+würde die R-Zacke bereits um ca.\ 13\,\% abgeflacht. Der Anteil des Netzbrummens war bei dieser Aufnahme
+sehr gering (Leistung 45--55\,Hz: 0{,}02\,Counts$^2$ gegenüber 361\,Counts$^2$ im EKG-Band 0{,}5--40\,Hz).
+
+\begin{table}[htb]
+\centering
+\caption[Vergleich der Grenzfrequenzen]{Vergleich verschiedener Grenzfrequenzen des Tiefpasses
+($f_s = 5208$\,Hz, Ruheabschnitt). Entferntes Rauschen: Standardabweichung der Differenz Rohsignal $-$ gefiltert;
+R-Amplitude: Median der R-Zacken-Amplitude relativ zum Rohsignal.}
+\label{tab:filter}
+\begin{tabular}{rrrr}
+\toprule
+$f_c$ / Hz & $W_n$ & entferntes Rauschen / Counts & R-Amplitude / \% \\
+\midrule
+20  & 0{,}0077 & 1{,}87 & 87{,}4 \\
+30  & 0{,}0115 & 0{,}66 & 97{,}2 \\
+\textbf{40} & \textbf{0{,}0154} & \textbf{0{,}39} & \textbf{99{,}5} \\
+60  & 0{,}0230 & 0{,}33 & $\approx 100$ \\
+100 & 0{,}0384 & 0{,}32 & $\approx 100$ \\
+200 & 0{,}0768 & 0{,}31 & $\approx 100$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{\gpath/filter_original_vs_gefiltert}
+\caption[Original vs.\ gefiltert]{Ruhe-EKG original (grau) und gefiltert ($f_c = 40$\,Hz, schwarz strichliert);
+rechts ein Zoom auf einen QRS-Komplex.}
+\label{fig:filter}
+\end{figure}
+
+\subsection{Detektion der R-Zacken}
+
+Die R-Zacken werden mit den Funktionen aus \cmd{Lab2Functions.py} in drei Schritten bestimmt:
+(1)~\cmd{decg\_peaks} bildet die Ableitung des gefilterten Signals und sucht deren Maxima (Stellen steilster
+Steigung, u.\,a.\ beim Anstieg zur R-Zacke); (2)~\cmd{d\_ecg\_peaks} behält nur Maxima über einer
+Schwelle (Höhe $0{,}4$) mit einem Mindestabstand von $0{,}5\times$ dem mittleren Peak-Abstand;
+(3)~\cmd{Rwave\_peaks} sucht zwischen zwei verbleibenden Ableitungs-Maxima das Maximum des EKG-Signals
+in den ersten 20\,\% des Intervalls -- die R-Zacke. Die Standardparameter funktionierten ohne Anpassung:
+Im ausgewerteten Abschnitt wurden 826 R-Zacken gefunden; alle 825 RR-Intervalle bestanden die Plausibilitätsprüfung
+(0{,}3\,s $<$ RR $<$ 2\,s, höchstens 30\,\% Abweichung vom gleitenden Median über 11 Schläge).
+
+\subsection{Aufgabe 5 -- R-Zacken im gefilterten Ruhe-EKG}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{\gpath/aufgabe5_rzacken}
+\caption[Ruhe-EKG mit markierten R-Zacken]{5\,s des gefilterten Ruhe-EKG ($t = 30$--$35$\,s) mit den von der
+Peak-Suche gefundenen R-Zacken (R1--R7).}
+\label{fig:a5}
+\end{figure}
+
+Abbildung~\ref{fig:a5} zeigt, dass alle sieben R-Zacken im Ausschnitt korrekt erkannt werden. Die hohe
+T-Welle (ca.\ 0{,}25\,s nach jeder R-Zacke) und die P-Welle werden nicht fälschlich als R-Zacke markiert,
+weil ihr Anstieg deutlich flacher ist und die Ableitung daher unter der Schwelle bleibt.
+
+\subsection{Aufgabe 6 -- Mittlere Herzfrequenz und HRV}
+
+Die mittlere Herzfrequenz wird aus dem mittleren RR-Intervall berechnet ($\overline{HR} = 60/\overline{RR}$),
+die Herzfrequenzvariabilität als Standardabweichung der RR-Intervalle (SDNN). Zusätzlich ist die RMSSD
+(Wurzel aus dem Mittel der quadrierten Differenzen aufeinanderfolgender RR-Intervalle) angegeben.
+
+\begin{table}[htb]
+\centering
+\caption[Herzfrequenz und HRV in Ruhe]{Mittlere Herzfrequenz und Herzfrequenzvariabilität im Ruheabschnitt
+(\cmd{10min-liegen-2terversuch.csv}, $t = 2$--$597$\,s), berechnet in \cmd{MainCode2.ipynb}.}
+\label{tab:hrv}
+\begin{tabular}{lr}
+\toprule
+Größe & Wert \\
+\midrule
+Anzahl RR-Intervalle & 825 \\
+Mittleres RR-Intervall & 720\,ms \\
+Mittlere Herzfrequenz & 83{,}4\,min$^{-1}$ \\
+Standardabweichung der Herzfrequenz & 3{,}9\,min$^{-1}$ \\
+HRV (SDNN) & 33{,}7\,ms \\
+RMSSD & 15{,}6\,ms \\
+min.\ / max.\ Herzfrequenz & 72 / 96\,min$^{-1}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{\gpath/aufgabe6_tachogramm}
+\caption[Tachogramm Ruhe-EKG]{Momentan-Herzfrequenz über die 10-minütige Ruhemessung mit Mittelwert (strichliert) und
+$\pm1$ Standardabweichung (schattiert).}
+\label{fig:a6}
+\end{figure}
+
+Die mittlere Herzfrequenz liegt mit 83{,}4\,min$^{-1}$ im oberen Bereich üblicher Ruhewerte. Das Tachogramm
+(Abbildung~\ref{fig:a6}) zeigt zu Beginn kurz Werte um 90--96\,min$^{-1}$, die in den ersten Sekunden abfallen
+(Einschwingen nach dem Hinlegen), danach schwankt die Herzfrequenz schlag-zu-schlag um wenige Schläge pro Minute
+und sinkt über die Messdauer leicht ab. Die HRV ist mit SDNN $= 33{,}7$\,ms und RMSSD $= 15{,}6$\,ms eher gering.
+Eine höhere Herzfrequenz geht typischerweise mit einer geringeren HRV einher, da der Parasympathikus-Einfluss
+auf den Sinusknoten abnimmt. Weil SDNN von der Aufnahmedauer abhängt, sind die Werte nur mit Referenzwerten für
+Kurzzeitaufnahmen (5\,min) vergleichbar, nicht mit 24-h-Werten. \TODO{Referenzwerte aus der Literatur zitieren}
+\TODO{Werte in HeartRateData eintragen (Aufgabe 7)}

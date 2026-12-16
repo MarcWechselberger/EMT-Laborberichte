@@ -1,0 +1,15 @@
+[project]
+name = "EMT-Laborberichte"
+version = "0.1.0"
+description = "Default template for PDM package"
+authors = [
+    {name = "Marc",email = "wm2041@mci4me.at"},
+]
+dependencies = ["numpy>=2.5.5", "scipy>=1.18.1", "matplotlib>=3.11.2", "pandas>=3.1.2", "ipykernel>=7.4.0"]
+requires-python = "==3.13.*"
+readme = "README.md"
+license = "MIT"
+
+
+[tool.pdm]
+distribution = false

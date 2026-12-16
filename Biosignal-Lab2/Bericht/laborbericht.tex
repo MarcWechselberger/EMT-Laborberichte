@@ -1,0 +1,434 @@
+% !TEX encoding = UTF-8 Unicode
+% !TEX program = pdflatex
+%
+% LaTeX-Vorlage Version 3.0 (Drauschke, Teschl, Mehrle), angepasst für pdfLaTeX.
+% Übersetzen: pdflatex -> pdflatex (Literatur manuell im IEEE-Stil, kein BibTeX nötig)
+% Abbildungen werden von MainCode2.ipynb nach ../grafics geschrieben.
+% Rote [TODO: ...]-Markierungen vor der Abgabe ergänzen (Suche nach "\TODO").
+
+\documentclass[a4paper,oneside,10pt]{article}
+
+\usepackage{ifthen}
+\newboolean{english}
+\input{definitions.tex}
+
+\usepackage[locale=DE, per-mode=power, group-minimum-digits=5, group-digits=integer, separate-uncertainty=true, mode=text]{siunitx}
+\renewcommand{\familydefault}{\sfdefault}   % einheitlich serifenlose Schrift im gesamten Text
+\DeclareSIUnit{\counts}{Counts}
+\DeclareSIUnit{\kcal}{kcal}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage{array}
+
+\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
+\AtBeginDocument{%
+  \renewcommand{\figurename}{Abb.}%
+  \renewcommand{\tablename}{Tab.}%
+  \renewcommand{\contentsname}{inhaltsverzeichnis.}%
+  \renewcommand{\listfigurename}{abbildungsverzeichnis.}%
+  \renewcommand{\listtablename}{tabellenverzeichnis.}%
+  \renewcommand{\refname}{literaturverzeichnis.}%
+}
+\DeclareSIUnit{\baud}{Bd}
+\setlength{\emergencystretch}{1.5em}
+\hyphenation{Herz-fre-quenz Herz-fre-quenz-va-ri-a-bi-li-tät Ener-gie-um-satz Ener-gie-ver-brauch Ru-he-herz-fre-quenz
+  Auf-nah-me-pau-se Elek-tro-den-ka-bel Mo-men-tan-Herz-fre-quenz Netto-Herz-fre-quenz Grenz-fre-quenz Ab-tast-ra-te
+  Ab-tast-in-ter-vall Mi-kro-con-trol-ler Sen-sor-mo-dul Syn-chro-ni-sa-tions-byte Re-gres-sions-ko-ef-fi-zi-en-ten
+  Be-las-tung Er-ho-lung Er-go-me-ter Herz-zeit-vo-lu-men Schlag-vo-lu-men Re-fe-renz-elek-tro-de Gleich-takt-stö-rung
+  Dif-fe-renz-ver-stär-ker Quan-ti-sie-rungs-rau-schen Ka-te-chol-amin-spie-gel Sau-er-stoff-de-fi-zit Auf-nah-me}
+
+\lstset{basicstyle=\ttfamily\scriptsize, columns=fullflexible, frame=single, language=C++,
+        keywordstyle=\bfseries, commentstyle=\itshape\color{gray}, aboveskip=4pt, belowskip=2pt,
+        literate={ä}{{\"a}}1 {ö}{{\"o}}1 {ü}{{\"u}}1}
+
+% Formelzeichen (durchgängig verwendet)
+\newcommand{\fH}{f_\mathrm{H}}
+\newcommand{\TRR}{T_\mathrm{RR}}
+\newcommand{\dfH}{\Delta f_\mathrm{H}}
+\newcommand{\Edot}{\dot E}
+
+\def\labtitle{Biosignalverarbeitung}
+\def\labcode{MGST-B-3-BB-BS-ILV}
+\def\labname{Elektrokardiografie: Herzfrequenz, Herzfrequenzvariabilität und Energieverbrauch}
+\def\labnum{2}
+\def\study{BA-MGST-25-VZ}
+\def\term{3.}
+\def\lecturer{Aitor Morillo Rascon}
+\def\group{2025 -- Gruppe B1}
+\def\student{Thomas Jenewein, Emmanuel Tilg, Marc Wechselberger}
+\def\litname{literaturverzeichnis}
+
+\begin{document}
+
+%------------------------------------------------------------------------------
+% Titelei: römische Seitenzahlen
+%------------------------------------------------------------------------------
+\pagenumbering{Roman}
+\pagestyle{plain}
+\input{deckblatt.tex}
+\tableofcontents
+\clearpage
+
+%------------------------------------------------------------------------------
+% Hauptteil: arabische Seitenzahlen
+%------------------------------------------------------------------------------
+\pagenumbering{arabic}
+\pagestyle{fancy}
+\fancyhead[L]{}
+
+\section{Einleitung}
+
+Ziel des Labors ist der Aufbau eines einkanaligen EKG-Messsystems und die Auswertung der Rohdaten in Python: Detektion der R-Zacken, Berechnung von Herzfrequenz $\fH$ und Herzfrequenzvariabilität (HRV) in Ruhe sowie der Verlauf von $\fH$ und des daraus geschätzten Energieumsatzes bei einer Belastung auf dem Fahrradergometer. Testperson aller Aufnahmen ist Emmanuel Tilg (männlich). Alle Abbildungen und Zahlenwerte werden vom Notebook \file{MainCode2.ipynb} erzeugt.
+
+%==============================================================================
+\section{Versuchsaufbau und Methoden}
+%==============================================================================
+
+\subsection{Messsystem (Aufgabe 1)}
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  box/.style={draw, thick, rounded corners=2pt, align=center, minimum height=1.3cm, fill=white, inner sep=2pt},
+  sig/.style={-{Latex[length=2mm]}, thick},
+  bsig/.style={{Latex[length=2mm]}-{Latex[length=2mm]}, thick},
+  pwr/.style={-{Latex[length=2mm]}, thick, dashed},
+  lbl/.style={align=center, font=\sffamily\scriptsize, inner sep=1pt}
+]
+  \node[box, text width=1.75cm] (tp) at (0,0) {Testperson\\mit 3 Klebe-\\elektroden};
+  \node[box, text width=1.95cm] (sen) at (3.85,0) {EKG/EMG-\\Sensormodul\\(Verstärker,\\Filter)};
+  \node[box, text width=2.35cm] (mcu) at (7.75,0) {Mikrocontroller\\ATmega328P,\\10-bit-ADC (A0),\\\texttt{micros()}};
+  \node[box, text width=1.95cm] (pc) at (11.7,0) {Laptop\\Python:\\\texttt{serialRead},\\\texttt{MainCode2}};
+  \node[box, text width=1.95cm, minimum height=0.85cm] (net) at (11.7,-2.15) {Ladegerät\\230\,V, 50\,Hz};
+
+  \draw[sig] (tp) -- node[lbl, above=2pt]{Elektroden-\\kabel} node[lbl, below=2pt]{analog,\\diff., 1\,mV} (sen);
+  \draw[sig] (sen) -- node[lbl, above=2pt]{VOUT\\(gelb)} node[lbl, below=2pt]{analog\\0--3,3\,V} (mcu);
+  \draw[bsig] (mcu) -- node[lbl, above=2pt]{USB 2.0\\12\,Mbit/s} node[lbl, below=2pt]{UART\\1\,MBd} (pc);
+  \draw[pwr] ($(mcu.south)+(-0.5,0)$) -- ++(0,-0.8) -| node[lbl, pos=0.25, below=1pt]{3,3\,V (rot), GND (schwarz)} (sen.south);
+  \draw[pwr] ($(pc.south)+(-0.6,0)$) -- ++(0,-0.8) -| node[lbl, pos=0.25, below=1pt]{USB-Versorgung 5\,V} ($(mcu.south)+(0.6,0)$);
+  \draw[pwr] (net) -- node[lbl, right=2pt]{optional} (pc);
+\end{tikzpicture}
+\caption[Messsystem]{Messsystem mit Komponenten, Bussen und Signalpfaden. Durchgezogene Pfeile: Signal- bzw.\ Datenpfad, strichliert: Energieversorgung. Über die USB-Verbindung werden Messdaten zum Laptop und Programme zum Mikrocontroller übertragen.}
+\label{fig:system}
+\end{figure}
+
+Abb.~\ref{fig:system} zeigt das Messsystem. Die Komponenten sind:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textit{Elektroden und Elektrodenkabel:} drei Einmal-Klebeelektroden auf gereinigter Haut, weiß am Manubrium, rot am linken Ableitpunkt V6 und schwarz als Referenz auf C7. Das abgeschirmte Kabel leitet die Potentialdifferenz von etwa \SI{1}{\milli\volt} zum Sensor; es ist \SIrange{2}{3}{\centi\metre} neben den Elektroden mit Klebeband fixiert, um Bewegungsartefakte zu verringern.
+\item \textit{EKG/EMG-Sensormodul:} verstärkt die Spannung zwischen weißer und roter Elektrode differentiell, filtert sie analog und gibt sie um eine Mittenspannung verschoben an VOUT aus. Versorgt wird es über das 4-polige Kabel mit Jumper-Kabeln (rot \SI{3,3}{\volt}, schwarz GND, gelb VOUT an A0).
+\item \textit{Mikrocontroller (ATmega328P, \SI{16}{\mega\hertz}):} wandelt VOUT mit dem 10-bit-ADC ($N = 0\ldots1023$ bei \SI{5}{\volt} Referenzspannung, also ca.\ \SI{4,9}{\milli\volt} pro Count) und versieht jeden Wert mit einem Zeitstempel \cmd{micros()}.
+\item \textit{USB-Verbindung:} Der Mikrocontroller sendet über UART mit \SI{1}{\mega\baud}; der USB-Seriell-Wandler auf dem Board überträgt die Daten per USB~2.0 Full Speed (\SI{12}{\mega\bit\per\second}) als virtuellen COM-Port. USB versorgt das Board außerdem mit \SI{5}{\volt}.
+\item \textit{Laptop:} liest die Pakete mit \cmd{serialRead.ipynb} ein, speichert sie als CSV-Datei und wertet sie mit \cmd{MainCode2.ipynb} aus. Er läuft am Akku oder optional am Ladegerät.
+\end{itemize}
+\textit{Signalpfad:} elektrische Herzaktivität $\rightarrow$ Hautpotential $\rightarrow$ Elektroden $\rightarrow$ Verstärkung/Filterung $\rightarrow$ ADC (A0) $\rightarrow$ 8-Byte-Paket über UART/USB $\rightarrow$ CSV-Datei $\rightarrow$ Python.
+
+\textit{Benötigte Materialien:} 1 Mikrocontroller-Board mit USB-Kabel, 1 EKG/EMG-Sensormodul mit 4-poligem Kabel und 3 Jumper-Kabeln, 1 Elektrodenkabel mit 3 Druckknopf-Anschlüssen, 3 Einmal-Klebeelektroden, hautfreundliches Klebeband, Wasser und Seife, 1 Fahrradergometer, 1 Laptop mit Arduino IDE und Python~3.13 (\cmd{numpy}, \cmd{scipy}, \cmd{pandas}, \cmd{matplotlib}, \cmd{pyserial}).
+
+\subsection{Aufnahme der Rohdaten (Aufgabe 4)}
+
+Listing~\ref{lst:ino} zeigt den Kern des Arduino-Codes \cmd{Lab2Code1.ino}. In \cmd{loop()} wird ohne Wartezeit A0 gelesen, der Zeitstempel in µs gebildet und ein binäres 8-Byte-Paket gesendet: Synchronisationsbyte \cmd{0xAA}, Zeitstempel (4 Byte), ADC-Wert (2 Byte) und eine XOR-Prüfsumme über die 6 Nutzdatenbytes. Die Konstante \cmd{sampleRateHz = 700} wird nicht verwendet. Die Abtastrate ergibt sich daher aus der Programmlaufzeit: \cmd{analogRead()} braucht auf dem ATmega328P etwa \SI{0,1}{\milli\second}~\cite{ardread}, und ein Paket belegt bei \SI{1}{\mega\baud} mit Start- und Stoppbit $8 \cdot \SI{10}{\bit} / \SI{1e6}{\bit\per\second} = \SI{80}{\micro\second}$. Zusammen ergibt das die gemessenen \SI{192}{\micro\second} pro Abtastwert, also $f_s = \SI{5208}{\hertz}$ in allen Aufnahmen (Tab.~\ref{tab:fs}).
+
+\begin{lstlisting}[caption={Kern von \cmd{Lab2Code1.ino}: Abtastung und Paketaufbau.}, label=lst:ino, captionpos=b]
+void loop() {
+  uint16_t val = (uint16_t) analogRead(A0);          // 10-bit-ADC, Pin A0
+  unsigned long timestamp_us = micros();             // Zeitstempel in Mikrosekunden
+  uint8_t packet[8];
+  packet[0] = 0xAA;                                  // Synchronisationsbyte
+  memcpy(&packet[1], &timestamp_us, 4);              // Zeitstempel, little-endian
+  memcpy(&packet[5], &val, 2);                       // ADC-Wert, little-endian
+  packet[7] = packet[1]^packet[2]^packet[3]^packet[4]^packet[5]^packet[6];  // Prüfsumme
+  Serial.write(packet, 8);                           // Serial.begin(1000000) in setup()
+}
+\end{lstlisting}
+
+Das Python-Skript \cmd{serialRead.ipynb} öffnet den COM-Port mit derselben Baudrate (\cmd{pyserial}), liest die Bytes in Blöcken zu 256~Byte in einen Puffer und sucht darin das Synchronisationsbyte. Stimmt die Prüfsumme, wird das Paket mit \cmd{struct.unpack('<IH')} in Zeitstempel und ADC-Wert zerlegt. Stimmt sie nicht, war \cmd{0xAA} zufällig Teil der Nutzdaten; dann wird nur dieses eine Byte verworfen und weitergesucht. Die Werte werden in Blöcken zu 1000 Zeilen als CSV-Datei (\cmd{timestamp\_us;adc}) gespeichert. Da der Zeitstempel am Mikrocontroller entsteht, ist die Zeitachse unabhängig von Verzögerungen am PC; verworfene Pakete erscheinen als einzelne Lücken von maximal ca.\ \SI{6}{\milli\second}.
+
+\begin{table}[htb]
+\centering
+\caption[Übersicht der Aufnahmen]{Übersicht der Aufnahmen (Testperson E.\,T., alle mit $f_s = \SI{5208}{\hertz}$); $\sigma_N$: Standardabweichung der ADC-Werte $N$.}
+\label{tab:fs}
+\small
+\begin{tabular}{l>{\raggedright\arraybackslash}p{3.7cm}rr}
+\toprule
+Datei & Inhalt & Dauer / s & $\sigma_N$ / Counts \\
+\midrule
+\file{01-ErsterTest} & Laptop am Akku & 28,4 & 13,2 \\
+\file{02-TestmitStromanschluss} & Laptop am Ladegerät & 28,4 & 14,3 \\
+\file{03-10min-liegen} & Ruhe liegend, ohne EKG (verworfen) & 598,9 & 0,5 \\
+\file{10min-liegen-2terversuch} & Ruhe liegend & 598,9 & 19,0 \\
+\file{04-ruhe+ergo} & Ruhe sitzend, dann Treten & 358,3 & 17,4 \\
+\file{05-nachbelastung} & Erholung (ab ca.\ \SI{82}{\second} nach 04) & 358,7 & 18,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Die erste Ruheaufnahme enthielt kein EKG ($\sigma_N = \SI{0,5}{Counts}$, Tab.~\ref{tab:fs}); vermutlich war eine Elektrode nicht verbunden. Sie wurde wiederholt.
+
+\subsection{Signalverarbeitung}
+
+\textit{Filterung.} Das EKG wird mit einem Butterworth-Tiefpass 4.~Ordnung gefiltert, nullphasig mit \cmd{filtfilt} aus \cmd{scipy.signal}. Die normierte Grenzfrequenz~\cite{scipy} ist
+\begin{equation}
+W_n = \frac{2 f_c}{f_s} = \frac{2 \cdot \SI{40}{\hertz}}{\SI{5208}{\hertz}} = \num{0,0154}
+\label{eq:wn}
+\end{equation}
+mit der Grenzfrequenz $f_c$ und der Abtastrate $f_s$. Der in der Angabe genannte Bereich $W_n = \numrange{0,08}{0,1}$ setzt $f_s = \SI{1000}{\hertz}$ voraus; bei unserer Abtastrate entspräche $W_n = \num{0,08}$ einer Grenzfrequenz von \SI{208}{\hertz}. Tab.~\ref{tab:filter} vergleicht deshalb verschiedene $f_c$. Gewählt wurde $f_c = \SI{40}{\hertz}$: Das Rauschen oberhalb des EKG-Bandes wird gedämpft, die R-Zacke behält \SI{99,5}{\percent} ihrer Amplitude; bei \SI{20}{\hertz} würde sie um \SI{13}{\percent} abgeflacht. Abb.~\ref{fig:filter} zeigt, dass sich Original und gefiltertes Signal kaum unterscheiden: Die Aufnahme enthält im Band \SIrange{45}{55}{\hertz} nur \SI{0,016}{Counts^2} Leistung gegenüber \SI{361}{Counts^2} im EKG-Band \SIrange{0,5}{40}{\hertz}.
+
+\begin{table}[htb]
+\centering
+\caption[Vergleich der Grenzfrequenzen]{Vergleich der Grenzfrequenzen des Tiefpasses (Ruhe-EKG). Entferntes Rauschen: Standardabweichung der Differenz von Original und gefiltertem Signal; R-Amplitude: Median der R-Zacken-Höhe relativ zum Original.}
+\label{tab:filter}
+\begin{tabular}{rrrr}
+\toprule
+$f_c$ / Hz & $W_n$ & entferntes Rauschen / Counts & R-Amplitude / \% \\
+\midrule
+20 & 0,0077 & 1,87 & 87,4 \\
+30 & 0,0115 & 0,66 & 97,2 \\
+40 & 0,0154 & 0,39 & 99,5 \\
+60 & 0,0230 & 0,33 & 100,0 \\
+200 & 0,0768 & 0,31 & 100,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{\gpath/filter_original_vs_gefiltert}
+\caption[Ruhe-EKG original und gefiltert]{Ruhe-EKG original (grau) und gefiltert ($f_c = \SI{40}{\hertz}$, schwarz strichliert); rechts ein QRS-Komplex vergrößert. $N$: ADC-Wert.}
+\label{fig:filter}
+\end{figure}
+
+\textit{R-Zacken.} Die Funktionen aus \cmd{Lab2Functions.py} bestimmen (1) die Maxima der Ableitung des gefilterten EKG, (2) davon jene über einer Schwelle (Höhe \num{0,4}) mit Mindestabstand ($\num{0,5}\times$ mittlerer Abstand) und (3) das EKG-Maximum in den ersten \SI{20}{\percent} zwischen zwei verbleibenden Ableitungs-Maxima als R-Zacke. Die vorgegebenen Parameter funktionierten in allen Aufnahmen ohne Anpassung.
+
+\textit{Herzfrequenz und HRV.} Aus den RR-Intervallen $\TRR$ (Abstand aufeinanderfolgender R-Zacken) folgen
+\begin{gather}
+\bar f_\mathrm{H} = \frac{\SI{60}{\second\per\minute}}{\overline{\TRR}}, \label{eq:hr}\\
+\mathrm{SDNN} = \sqrt{\frac{1}{n-1}\sum_{i=1}^{n}\left(T_{\mathrm{RR},i} - \overline{\TRR}\right)^2}, \qquad
+\mathrm{RMSSD} = \sqrt{\frac{1}{n-1}\sum_{i=1}^{n-1}\left(T_{\mathrm{RR},i+1} - T_{\mathrm{RR},i}\right)^2}
+\label{eq:hrv}
+\end{gather}
+mit der mittleren Herzfrequenz $\bar f_\mathrm{H}$ in \si{\per\minute}, dem mittleren RR-Intervall $\overline{\TRR}$ in s und der Anzahl $n$ der RR-Intervalle~\cite{taskforce}. RR-Intervalle außerhalb von \SIrange{0,25}{2}{\second} oder mit mehr als \SI{30}{\percent} Abweichung vom gleitenden Median über 11 Schläge werden verworfen. Für die Verläufe in Aufgabe~8--11 wird die Momentan-Herzfrequenz $\SI{60}{\second\per\minute}/T_{\mathrm{RR},i}$ auf ein \SI{4}{\hertz}-Raster interpoliert und mit einem Butterworth-Tiefpass 2.~Ordnung ($f_c = \SI{0,1}{\hertz}$, \cmd{filtfilt}) geglättet (\textit{gefilterte Herzfrequenz}).
+
+%==============================================================================
+\section{Ergebnisse und Diskussion}
+%==============================================================================
+
+\subsection{Laptop am Akku und am Ladegerät (Aufgabe 2)}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{\gpath/aufgabe2_akku_vs_netz}
+\caption[Rohdaten mit Laptop am Akku und am Ladegerät]{Ungefilterte Rohdaten (\SI{3}{\second}) mit dem Laptop am Akku (links) und am Ladegerät (rechts).}
+\label{fig:a2}
+\end{figure}
+
+Am Akku zeigt der serielle Plotter ein sauberes EKG, in dem P-Welle, QRS-Komplex und T-Welle klar erkennbar sind (Abb.~\ref{fig:a2}, links). Am Ladegerät ist kein Unterschied sichtbar (rechts). Auch quantitativ ist der Unterschied klein: Der Effektivwert des Rauschens oberhalb von \SI{55}{\hertz} beträgt \SI{0,33}{Counts} am Akku und \SI{0,34}{Counts} am Ladegerät, der \SI{50}{\hertz}-Anteil \SI{0,06}{Counts} bzw.\ \SI{0,08}{Counts}. Beide liegen unter einem Count (\SI{4,9}{\milli\volt}) und damit im Bereich des Quantisierungsrauschens ($1/\sqrt{12} \approx \SI{0,29}{Counts}$). In der Aufnahme mit Ladegerät tritt nur ein einzelner Ausreißer (ein Abtastwert) bei $t = \SI{7,87}{\second}$ auf. Auch beim Angreifen des Laptopgehäuses mit beiden Händen (Ladegerät eingesteckt) war im seriellen Plotter keine Veränderung erkennbar.
+
+Erwartet wird, dass das Ladegerät \SI{50}{\hertz}-Störungen einkoppelt: Über die Isolationskapazität des Netzteils liegt das Laptopgehäuse und damit die Masse des Messsystems kapazitiv am Netz. Greift man das Gehäuse an, wird der Körper Teil dieses Störkreises, und die Störspannung tritt zwischen Körper und Messsystem auf. Dass bei uns keine Störung sichtbar ist, liegt an drei Gründen: (1) Die Störung tritt auf beiden Messelektroden nahezu gleich auf (Gleichtaktstörung) und wird vom Differenzverstärker des Sensors unterdrückt; (2) über die Referenzelektrode auf C7 liegt der Körper bereits auf dem Massepotential des Systems, das Angreifen des Gehäuses ändert daran wenig; (3) der Sensor filtert analog, und die verbleibenden Reste liegen unter der Auflösung des 10-bit-ADC.
+
+\subsection{P-Welle, QRS-Komplex und T-Welle (Aufgabe 3)}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{\gpath/aufgabe3_pqrst}
+\caption[EKG mit P-Welle, QRS-Komplex und T-Welle]{Gefiltertes Ruhe-EKG (\SI{5}{\second}, liegend) mit markierten P-Wellen (Kreise), QRS-Komplexen (grau hinterlegt, Q bis S) und T-Wellen (Quadrate). Testperson E.\,T.}
+\label{fig:a3}
+\end{figure}
+
+Das Ruhe-EKG wurde nur für ein Gruppenmitglied (E.\,T.) aufgenommen; Abb.~\ref{fig:a3} zeigt daher eine Person. Die Wellen wurden relativ zu jeder R-Zacke automatisch gesucht (P: Maximum \SIrange{250}{80}{\milli\second} vor R, Q und S: Minima \SI{60}{\milli\second} vor bzw.\ \SI{80}{\milli\second} nach R, T: Maximum \SIrange{150}{450}{\milli\second} nach R).
+
+Jede Welle entsteht durch eine sich ausbreitende Erregungsfront, die an der Körperoberfläche eine Potentialdifferenz erzeugt~\cite{guyton}. Die \textit{P-Welle} entspricht der Depolarisation der Vorhöfe: Die Erregung startet im Sinusknoten und breitet sich über beide Vorhöfe aus. Danach verzögert der AV-Knoten die Überleitung (isoelektrische PQ-Strecke), damit sich die Kammern füllen können. Der \textit{QRS-Komplex} entspricht der Depolarisation der Kammern über His-Bündel, Tawara-Schenkel und Purkinje-Fasern. Er ist schmal und hoch, weil die große Muskelmasse über das schnelle Leitungssystem fast gleichzeitig erregt wird. Die Repolarisation der Vorhöfe fällt in diese Zeit und ist nicht sichtbar. Die \textit{T-Welle} entspricht der Repolarisation der Kammern. Sie ist positiv wie die R-Zacke, weil die Repolarisation in umgekehrter Richtung verläuft (vom Epikard zum Endokard) und die Ladung dabei das umgekehrte Vorzeichen hat.
+
+\subsection{R-Zacken im Ruhe-EKG (Aufgabe 5)}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{\gpath/aufgabe5_rzacken}
+\caption[Ruhe-EKG mit detektierten R-Zacken]{Gefiltertes Ruhe-EKG (\SI{5}{\second}) mit den von der Peak-Suche gefundenen R-Zacken R1--R7.}
+\label{fig:a5}
+\end{figure}
+
+Alle sieben R-Zacken im Ausschnitt werden korrekt erkannt (Abb.~\ref{fig:a5}). Die hohe T-Welle wird nicht fälschlich markiert: Ihr Anstieg ist flacher, die Ableitung bleibt unter der Schwelle. In der gesamten Ruheaufnahme wurden 826 R-Zacken gefunden.
+
+\subsection{Mittlere Herzfrequenz und HRV in Ruhe (Aufgabe 6)}
+
+\begin{table}[htb]
+\centering
+\caption[Herzfrequenz und HRV in Ruhe]{Herzfrequenz und HRV in Ruhe (liegend, $t = \SIrange{2}{597}{\second}$, $n = 825$ RR-Intervalle, keines verworfen).}
+\label{tab:hrv}
+\begin{tabular}{lrlr}
+\toprule
+Größe & Wert & Größe & Wert \\
+\midrule
+$\overline{\TRR}$ / ms & 720 & SDNN / ms & 33,7 \\
+$\bar f_\mathrm{H}$ / \si{\per\minute} & 83,4 & RMSSD / ms & 15,6 \\
+Standardabw.\ von $\fH$ / \si{\per\minute} & 3,9 & $f_\mathrm{H,min}$ / $f_\mathrm{H,max}$ / \si{\per\minute} & 72 / 96 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Mit Gl.~\eqref{eq:hr} folgt $\bar f_\mathrm{H} = \SI{60}{\second\per\minute} / \SI{0,7195}{\second} = \SI{83,4}{\per\minute}$ (Tab.~\ref{tab:hrv}). Die HRV beträgt SDNN $= \SI{33,7}{\milli\second}$ und RMSSD $= \SI{15,6}{\milli\second}$. Beide Werte liegen am unteren Rand der Kurzzeit-Normwerte gesunder Erwachsener (SDNN \SIrange{32}{93}{\milli\second}, RMSSD \SIrange{19}{75}{\milli\second}~\cite{nunan}). Das passt zur eher hohen Ruhe-Herzfrequenz: Je höher der Einfluss des Sympathikus auf den Sinusknoten, desto höher $\fH$ und desto geringer die Schlag-zu-Schlag-Schwankung. Die Werte wurden in die Tabelle \textit{HeartRateData} eingetragen.
+
+\subsection{Verteilung in der Klasse (Aufgabe 7)}
+
+\IfFileExists{\gpath/aufgabe7a_hist_hf.pdf}{%
+\begin{figure}[htb]
+\centering
+\includegraphics[width=0.49\linewidth]{\gpath/aufgabe7a_hist_hf}\hfill
+\includegraphics[width=0.49\linewidth]{\gpath/aufgabe7a_hist_hrv}
+\caption[Verteilung von Herzfrequenz und HRV in der Klasse]{Verteilung der mittleren Ruhe-Herzfrequenz (links) und der HRV (SDNN, rechts) in der Klasse, nach Geschlecht (gestapelt, Schraffur). Strichliert: Werte der Gruppe B1 (E.\,T.).}
+\label{fig:a7}
+\end{figure}}{\TODO{Abbildung erscheint automatisch, sobald \file{HeartRateData} im Lab2-Ordner liegt und \file{MainCode2.ipynb} ausgeführt wurde.}}
+
+\textit{(a)} \TODO{Beobachtung nach Vorliegen der Klassendaten ergänzen: Mittelwerte je Geschlecht (Notebook gibt sie aus) und ob ein Unterschied erkennbar ist.} In der Literatur haben Frauen im Mittel eine um einige Schläge pro Minute höhere Ruhe-Herzfrequenz als Männer, der Unterschied nimmt mit dem Alter ab~\cite{umetani}. Ist in unserer Klasse kein Unterschied zu sehen, liegt das vor allem an der kleinen Stichprobe mit großer Streuung zwischen Personen, die den erwarteten Unterschied von wenigen Schlägen pro Minute überdeckt, und an uneinheitlichen Messbedingungen der Gruppen (liegend oder sitzend, Dauer der Ruhephase, vorherige Aktivität, Koffein).
+
+\textit{(b)} \TODO{Lage von E.\,T. in der Verteilung ergänzen (Notebook gibt den Anteil der Klassenwerte unter dem eigenen Wert aus).} Mit \SI{83,4}{\per\minute} und SDNN $= \SI{33,7}{\milli\second}$ ist für E.\,T. eine Lage im oberen Bereich der Herzfrequenz und im unteren Bereich der HRV zu erwarten.
+
+\textit{(c)} Als Normalbereich der Ruhe-Herzfrequenz Erwachsener gilt klassisch \SIrange{60}{100}{\per\minute}. Die Obergrenze von \SI{100}{\per\minute} wurde jedoch willkürlich festgelegt; da schon Werte über ca.\ \SI{80}{\per\minute} mit einem erhöhten kardiovaskulären Risiko einhergehen, wird eine niedrigere Obergrenze diskutiert~\cite{palatini}. \TODO{Vergleich mit der Klassenverteilung ergänzen.} Echte Ruheherzfrequenzen sind unsere Aufnahmen nur eingeschränkt: Gemessen wurde tagsüber im Labor, nach Gehen, Aufbau und Gesprächen, ohne Kontrolle von Koffein, Schlaf und Mahlzeiten, und in einer ungewohnten Umgebung mit Beobachtern. Für E.\,T. sank $\fH$ im Liegen erst im Lauf der Aufnahme (anfangs über \SI{90}{\per\minute}); die liegende Aufnahme (\SI{83,4}{\per\minute}) liegt unter der sitzenden auf dem Ergometer (\SI{88,0}{\per\minute}). Eine echte Ruheherzfrequenz wird morgens nach dem Aufwachen im Liegen bestimmt und läge vermutlich deutlich niedriger.
+
+\subsection{Herzfrequenz während des Belastungsexperiments (Aufgabe 8)}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{\gpath/aufgabe8_hf_gesamt}
+\caption[Herzfrequenz im gesamten Belastungsexperiment]{Momentan- (Punkte) und gefilterte Herzfrequenz (Linie) im gesamten Experiment. Strichliert: Beginn des Tretens, punktiert: Ende des Tretens, schraffiert: Pause zwischen den Aufnahmen 04 und 05.}
+\label{fig:a8}
+\end{figure}
+
+Nach ca.\ \SI{2}{\minute} Ruhe auf dem Ergometer trat E.\,T. mit einer Leistung von ca.\ \SI{200}{\watt} zu Beginn bis ca.\ \SI{350}{\watt} am Ende (Ziel: deutliche Anstrengung). Abb.~\ref{fig:a8} zeigt den gesamten Verlauf: $\fH$ steigt von \SI{88}{\per\minute} (sitzend) auf \SI{179}{\per\minute} am Ende der Belastung und sinkt in der Erholung auf \SI{104}{\per\minute}. Der Beginn des Tretens ($t = \SI{119}{\second}$) wurde aus dem EKG selbst bestimmt: Ab diesem Zeitpunkt steigen Muskel- und Bewegungsartefakte (Band \SIrange{45}{400}{\hertz}) sprunghaft an. Von 794 RR-Intervallen in Aufnahme 04 wurden 5 als Fehldetektion verworfen, in Aufnahme 05 keines.
+
+\subsection{Beginn der Belastung (Aufgabe 9)}
+
+\begin{figure}[htb]
+\centering
+\begin{minipage}[t]{0.485\linewidth}
+\centering
+\includegraphics[width=\linewidth]{\gpath/aufgabe9a_erste_3min}
+\caption[Herzfrequenz in den ersten 3 Minuten]{Momentan- (Punkte) und gefilterte Herzfrequenz (Linie) in den ersten \SI{3}{\minute}; strichliert: Beginn des Tretens ($t = \SI{119}{\second}$).}
+\label{fig:a9}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\linewidth}
+\centering
+\includegraphics[width=\linewidth]{\gpath/aufgabe10a_erholung}
+\caption[Herzfrequenz nach Ende der Belastung]{Herzfrequenz \SI{1}{\minute} vor bis \SI{3}{\minute} nach dem Ende des Tretens (punktiert); schraffiert: Pause zwischen den Aufnahmen.}
+\label{fig:a10}
+\end{minipage}
+\end{figure}
+
+
+\textit{(b)} Abb.~\ref{fig:a9} zeigt drei Phasen. Schon ca.\ \SI{10}{\second} vor dem Treten steigt die Momentan-Herzfrequenz innerhalb von ca.\ \SI{4}{\second} von \SI{71}{\per\minute} auf \SI{105}{\per\minute}. Das ist eine vorgezogene Reaktion auf den bevorstehenden Start (zentrale Mitinnervation, Erwartung). Mit Beginn des Tretens steigt $\fH$ schnell von \SI{94}{\per\minute} auf \SI{120}{\per\minute} innerhalb von \SI{10}{\second}; diese schnelle Phase entsteht durch den Rückzug des Vagus, der innerhalb weniger Schläge wirkt~\cite{guyton}. Danach steigt $\fH$ langsamer weiter, auf \SI{134}{\per\minute} nach \SI{30}{\second} und \SI{145}{\per\minute} nach \SI{60}{\second}; dafür ist die langsamere sympathische Aktivierung verantwortlich (Noradrenalin-Freisetzung, Katecholamine im Blut). Bis zum Ende steigt $\fH$ dann gleichmäßig mit der Leistung weiter. Start der Übung und Anstieg von $\fH$ fallen also nicht zusammen, wenn (1) die Person den Start erwartet (Anstieg \textit{vor} dem Start, wie hier) und (2) die sympathische Komponente erst mit einer Verzögerung von einigen \SI{10}{\second} wirkt. Messtechnisch kommt hinzu, dass $\fH$ nur einmal pro Herzschlag bestimmt werden kann und die Glättung den Verlauf verschmiert.
+
+\textit{(c)} Das \textit{Herzzeitvolumen} (engl.\ cardiac output) ist das Blutvolumen, das eine Herzkammer pro Minute auswirft: $\dot V = \fH \cdot V_\mathrm{S}$ mit dem Schlagvolumen $V_\mathrm{S}$. In Ruhe beträgt es bei Erwachsenen etwa \SI{5}{\litre\per\minute}, bei Belastung bis über \SI{20}{\litre\per\minute}~\cite{guyton}. Eine plötzliche Aktivierung der Muskulatur ändert das Herzzeitvolumen nicht direkt, weil das Herz nicht von der Skelettmuskulatur angesteuert wird. $\fH$ und $V_\mathrm{S}$ werden über das vegetative Nervensystem und den venösen Rückstrom geregelt: Das Herz kann im Gleichgewicht nur auswerfen, was zurückfließt. Die Signale dafür (Mitinnervation, Rückmeldung aus den arbeitenden Muskeln, Barorezeptoren) und die Wirkung von Sympathikus und Katecholaminen brauchen Sekunden bis Minuten; ebenso die lokale Gefäßerweiterung in den Muskeln, die den Rückstrom erhöht. Den Sauerstoffbedarf der ersten Sekunden decken die Muskeln aus Speichern (Myoglobin, Kreatinphosphat) und anaerob (Sauerstoffdefizit).
+
+\subsection{Ende der Belastung und Erholung (Aufgabe 10)}
+
+\textit{(a, b)} Das Treten endete mit dem Ende von Aufnahme 04, die Erholungsaufnahme 05 begann ca.\ \SI{82}{\second} später; die ersten \SI{82}{\second} fehlen (Abb.~\ref{fig:a10}). In dieser Zeit sank $\fH$ von \SI{178}{\per\minute} auf \SI{120}{\per\minute}, danach langsamer auf \SI{110}{\per\minute} nach \SI{3}{\minute} und \SI{104}{\per\minute} am Ende der Aufnahme (\SI{440}{\second} nach dem Stopp). Eine Anpassung von $\fH(t) = f_\infty + A\,\mathrm{e}^{-t/\tau}$ an Aufnahme 05 ($t$: Zeit seit dem Stopp, $A$: Amplitude) ergibt $f_\infty = \SI{103,8(2)}{\per\minute}$ und $\tau = \SI{98(3)}{\second}$. Die Herzfrequenz kehrt im aufgezeichneten Zeitraum also nicht zum Ruhepuls zurück (sitzend \SI{88}{\per\minute}, liegend \SI{83}{\per\minute}); sie nähert sich einem Wert, der noch ca.\ \SI{16}{\per\minute} darüber liegt. Die Erholung verläuft zweiphasig~\cite{imai}: In den ersten \SIrange{30}{60}{\second} sinkt $\fH$ schnell, weil der Vagus wieder aktiv wird; dieser Teil fällt bei uns in die Aufnahmepause. Danach sinkt $\fH$ nur langsam, weil Katecholaminspiegel, Körpertemperatur und Laktat erst langsam abgebaut werden und der Körper das Sauerstoffdefizit ausgleicht (erhöhter Sauerstoffverbrauch nach Belastung). Bis zum Ruhepuls dauert es daher nach einer intensiven Belastung oft länger als \SI{10}{\minute}.
+
+\textit{(c)} Ja. Ausdauertrainierte Personen erholen sich schneller: Bei Athleten ist die Zeitkonstante des schnellen, vagal vermittelten Abfalls deutlich kürzer~\cite{imai}. Außerdem haben sie ein größeres Schlagvolumen (gleiches Herzzeitvolumen bei geringerem $\fH$), arbeiten bei gleicher Leistung relativ zu ihrer Maximalleistung weniger intensiv und bauen Laktat schneller ab. Ein langsamer Abfall in der ersten Minute (höchstens \SI{12}{\per\minute}) gilt dagegen als Risikomarker~\cite{cole}.
+
+\subsection{Metabolischer Energieverbrauch (Aufgabe 11)}
+
+Der Energieumsatz $\Edot$ wird mit Modell~3 von Hiilloskorpi et al.~\cite{hiilloskorpi} geschätzt. Dieses Modell nutzt die Netto-Herzfrequenz $\dfH = \fH - f_\mathrm{H,Ruhe}$ und braucht keine maximale Herzfrequenz, die für E.\,T. nicht bekannt ist. Außerdem ist sein Standardschätzfehler (\SI{1,08}{\kcal\per\minute}) kleiner als der von Modell~1 mit der absoluten Herzfrequenz (\SI{1,41}{\kcal\per\minute}). Für Männer gilt
+\begin{equation}
+\frac{\Edot}{\si{\kcal\per\minute}} = c_0 + c_1\,\frac{\dfH}{\si{\per\minute}} + c_2\,\frac{m}{\si{\kilo\gram}} + c_3\,\frac{\dfH}{\si{\per\minute}}\cdot\frac{m}{\si{\kilo\gram}}
+\label{eq:hii}
+\end{equation}
+mit den Koeffizienten für Männer $c_0 = \num{0,438}$, $c_1 = \num{0,0210}$, $c_2 = \num{0,00750}$, $c_3 = \num{0,00122}$ bei niedriger und $c_0 = \num{1,012}$, $c_1 = \num{-0,0154}$, $c_2 = \num{0,01140}$, $c_3 = \num{0,00192}$ bei hoher Aktivität~\cite{hiilloskorpi}. Dabei sind $\Edot$ der Energieumsatz, $\dfH$ die Netto-Herzfrequenz, $m$ die Körpermasse und $c_0\ldots c_3$ dimensionslose Regressionskoeffizienten. Als $f_\mathrm{H,Ruhe} = \SI{88,0}{\per\minute}$ dient die sitzende Ruhephase auf dem Ergometer (wie im Paper im Sitzen bestimmt). Für die Zeit des Tretens gilt der Koeffizientensatz für hohe Aktivität, sonst der für niedrige. Liegt $\fH$ unter dem Ruhewert, wird $\dfH = 0$ gesetzt, da das Modell sonst negative Werte liefert. In der Aufnahmepause wird $\fH$ linear interpoliert. Die Körpermasse ist ein Platzhalter: $m = \SI{75}{\kilo\gram}$ \TODO{echte Körperdaten von E.\,T. im Notebook eintragen; alle Zahlen in Abschnitt 3.9 und 3.10 ändern sich dann}.
+
+\textit{Beispielrechnung} am Ende der Belastung ($\fH = \SI{178}{\per\minute}$, $\dfH = \SI{90}{\per\minute}$, $m = \SI{75}{\kilo\gram}$):
+\begin{equation}
+\begin{aligned}
+\frac{\Edot}{\si{\kcal\per\minute}} &= \num{1,012} - \num{0,0154}\cdot 90 + \num{0,0114}\cdot 75 + \num{0,00192}\cdot 90\cdot 75 = \num{13,4},\\
+\Edot &= \SI{13,4}{\kcal\per\minute} \cdot \SI{4,184}{\kilo\joule\per\kcal} = \SI{56}{\kilo\joule\per\minute}.
+\end{aligned}
+\end{equation}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{\gpath/aufgabe11_energieumsatz}
+\caption[Energieumsatz im Belastungsexperiment]{Mit Gl.~\eqref{eq:hii} aus der gefilterten Herzfrequenz geschätzter Energieumsatz. Punktiert: Aufnahmepause (interpoliert), strichlierte Linien: Beginn und Ende des Tretens. Körpermasse \SI{75}{\kilo\gram} (Platzhalter).}
+\label{fig:a11}
+\end{figure}
+
+Abb.~\ref{fig:a11} zeigt $\Edot$ über die Zeit: in Ruhe \SI{4,2}{\kilo\joule\per\minute} bei $\dfH = 0$ (\SI{70}{\watt}) bzw.\ im Mittel der Ruhephase \SI{5,4}{\kilo\joule\per\minute}, in der letzten Minute des Tretens \SI{55,2}{\kilo\joule\per\minute} (\SI{0,92}{\kilo\watt}) und am Ende der Erholung \SI{11,3}{\kilo\joule\per\minute}. Die relative Änderung auf das 10- bis 13-Fache des Ruhewerts ist plausibel: Das Compendium of Physical Activities gibt für Ergometerfahren mit \SIrange{161}{200}{\watt} \SI{11}{MET} und mit \SIrange{201}{270}{\watt} \SI{14}{MET} an, also das 11- bis 14-Fache des Ruheumsatzes~\cite{ainsworth}. Absolut ist der Wert gegen Ende eher zu niedrig: Bei einem Bruttowirkungsgrad von ca.\ \SI{20}{\percent}~\cite{ettema} erfordern \SIrange{200}{350}{\watt} mechanische Leistung ca.\ \SIrange{1,0}{1,75}{\kilo\watt} Umsatz. Gründe: Das Modell wurde bis ca.\ \SI{10}{MET} beim Gehen erstellt, nahe der maximalen Herzfrequenz steigt $\fH$ kaum noch mit, und $\fH$ folgt Laständerungen verzögert. In der Erholung bleibt $\Edot$ erhöht; das entspricht dem tatsächlich erhöhten Sauerstoffverbrauch nach Belastung.
+
+\subsection{Gesamter Energieverbrauch (Aufgabe 12)}
+
+Der Gesamtverbrauch folgt aus dem Integral $E = \int \Edot\,\mathrm{d}t$ über das gesamte Experiment (\SI{13,3}{\minute}, Trapezregel). Als Referenzen dienen \SI{1}{\kcal} $=$ \SI{4,184}{\kilo\joule}, eine Tafel Ritter Sport Alpenmilch (\SI{100}{\gram}, \SI{2282}{\kilo\joule}~\cite{ritter}), eine Flasche Stiegl Goldbräu (\SI{0,5}{\litre}, \SI{180}{\kilo\joule} pro \SI{100}{\milli\litre}, also \SI{900}{\kilo\joule}~\cite{stiegl}) und der Tagesbedarf von E.\,T. Dieser ergibt sich aus dem Grundumsatz nach Mifflin--St~Jeor~\cite{mifflin} mal dem Aktivitätsfaktor $\mathrm{PAL} = \num{1,6}$ für überwiegend sitzende Tätigkeit~\cite{dach}:
+\begin{equation}
+\frac{E_\mathrm{G}}{\si{\kcal\per\day}} = 10\,\frac{m}{\si{\kilo\gram}} + \num{6,25}\,\frac{h}{\si{\centi\metre}} - 5\,\frac{a}{\mathrm{Jahre}} + 5 = 10 \cdot 75 + \num{6,25} \cdot 180 - 5 \cdot 22 + 5 = 1770
+\label{eq:mifflin}
+\end{equation}
+mit Körpergröße $h$ und Alter $a$ (Platzhalter: \SI{180}{\centi\metre}, 22~Jahre), also $\mathrm{PAL}\cdot E_\mathrm{G} = \SI{2832}{\kcal\per\day}$. Tab.~\ref{tab:energie} fasst die Ergebnisse zusammen. Das Experiment hat etwa \SI{2,7}{\percent} des Tagesbedarfs verbraucht, also etwa ein Siebtel einer Tafel Schokolade oder ein Drittel einer Flasche Bier. Dabei entfallen \SI{306}{\kilo\joule} auf die Zeit ab Beginn des Tretens.
+
+\begin{table}[htb]
+\centering
+\caption[Gesamter Energieverbrauch]{Gesamter Energieverbrauch des Experiments (\SI{13,3}{\minute}) in verschiedenen Einheiten (Körperdaten: Platzhalter).}
+\label{tab:energie}
+\begin{tabular}{lr}
+\toprule
+Einheit & Energieverbrauch \\
+\midrule
+Kilojoule (kJ) & 318 \\
+Kilokalorien (kcal) & 75,9 \\
+Tafeln Ritter Sport Alpenmilch (\SI{100}{\gram}) & 0,14 \\
+Flaschen Stiegl Goldbräu (\SI{0,5}{\litre}) & 0,35 \\
+Anteil am Tagesbedarf (\SI{2832}{\kcal\per\day}) / \% & 2,7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Zusammenfassung}
+
+Das EKG-Messsystem tastet mit \SI{5208}{\hertz} ab und liefert ein sauberes Signal; ein Einfluss des Ladegeräts war nicht nachweisbar. Wegen der hohen Abtastrate muss $W_n$ aus der gewünschten Grenzfrequenz berechnet werden ($f_c = \SI{40}{\hertz}$, $W_n = \num{0,0154}$). Die R-Zacken-Suche arbeitete mit den vorgegebenen Parametern zuverlässig. In Ruhe (liegend) beträgt $\bar f_\mathrm{H} = \SI{83,4}{\per\minute}$ bei SDNN $= \SI{33,7}{\milli\second}$. Bei Belastung stieg $\fH$ bis \SI{179}{\per\minute}; der Anstieg begann schon vor dem Start und verlief danach zweiphasig. Nach der Belastung blieb $\fH$ über \SI{7}{\minute} erhöht. Der aus $\fH$ geschätzte Energieumsatz steigt plausibel auf das 10- bis 13-Fache des Ruhewerts; insgesamt wurden ca.\ \SI{318}{\kilo\joule} verbraucht.
+
+%------------------------------------------------------------------------------
+% Verzeichnisse: römische Seitenzahlen, fortlaufend
+%------------------------------------------------------------------------------
+\clearpage
+\pagenumbering{Roman}
+\setcounter{page}{3}
+
+\addcontentsline{toc}{section}{Literaturverzeichnis}
+\begin{thebibliography}{99}\small\setlength{\itemsep}{0pt}
+\bibitem{ardread} Arduino, „analogRead()“, Arduino Language Reference. [Online]. Verfügbar: https://docs.arduino.cc/language-reference/en/functions/analog-io/analogRead/ [Zugriff: 14.12.2026].
+\bibitem{scipy} The SciPy Community, „scipy.signal.butter“, SciPy Reference Guide. [Online]. Verfügbar: https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.butter.html [Zugriff: 14.12.2026].
+\bibitem{taskforce} Task Force of the European Society of Cardiology and the North American Society of Pacing and Electrophysiology, „Heart rate variability: Standards of measurement, physiological interpretation, and clinical use“, \textit{Circulation}, Bd.~93, Nr.~5, S.~1043--1065, 1996.
+\bibitem{guyton} J.~E. Hall und M.~E. Hall, \textit{Guyton and Hall Textbook of Medical Physiology}, 14.~Aufl. Philadelphia: Elsevier, 2021.
+\bibitem{nunan} D.~Nunan, G.~R.~H. Sandercock und D.~A. Brodie, „A quantitative systematic review of normal values for short-term heart rate variability in healthy adults“, \textit{Pacing and Clinical Electrophysiology}, Bd.~33, Nr.~11, S.~1407--1417, 2010, doi: 10.1111/j.1540-8159.2010.02841.x.
+\bibitem{umetani} K.~Umetani, D.~H. Singer, R.~McCraty und M.~Atkinson, „Twenty-four hour time domain heart rate variability and heart rate: Relations to age and gender over nine decades“, \textit{Journal of the American College of Cardiology}, Bd.~31, Nr.~3, S.~593--601, 1998.
+\bibitem{palatini} P.~Palatini, „Need for a revision of the normal limits of resting heart rate“, \textit{Hypertension}, Bd.~33, Nr.~2, S.~622--625, 1999.
+\bibitem{imai} K.~Imai u.\,a., „Vagally mediated heart rate recovery after exercise is accelerated in athletes but blunted in patients with chronic heart failure“, \textit{Journal of the American College of Cardiology}, Bd.~24, Nr.~6, S.~1529--1535, 1994, doi: 10.1016/0735-1097(94)90150-3.
+\bibitem{cole} C.~R. Cole, E.~H. Blackstone, F.~J. Pashkow, C.~E. Snader und M.~S. Lauer, „Heart-rate recovery immediately after exercise as a predictor of mortality“, \textit{New England Journal of Medicine}, Bd.~341, Nr.~18, S.~1351--1357, 1999, doi: 10.1056/NEJM199910283411804.
+\bibitem{hiilloskorpi} H.~K. Hiilloskorpi, M.~E. Pasanen, M.~G. Fogelholm, R.~M. Laukkanen und A.~T. Mänttäri, „Use of heart rate to predict energy expenditure from low to high activity levels“, \textit{International Journal of Sports Medicine}, Bd.~24, Nr.~5, S.~332--336, 2003, doi: 10.1055/s-2003-40701.
+\bibitem{ainsworth} B.~E. Ainsworth u.\,a., „2011 Compendium of Physical Activities: A second update of codes and MET values“, \textit{Medicine \& Science in Sports \& Exercise}, Bd.~43, Nr.~8, S.~1575--1581, 2011, doi: 10.1249/MSS.0b013e31821ece12.
+\bibitem{ettema} G.~Ettema und H.~W. Lorås, „Efficiency in cycling: A review“, \textit{European Journal of Applied Physiology}, Bd.~106, Nr.~1, S.~1--14, 2009.
+\bibitem{mifflin} M.~D. Mifflin, S.~T. St~Jeor, L.~A. Hill, B.~J. Scott, S.~A. Daugherty und Y.~O. Koh, „A new predictive equation for resting energy expenditure in healthy individuals“, \textit{American Journal of Clinical Nutrition}, Bd.~51, Nr.~2, S.~241--247, 1990.
+\bibitem{dach} Deutsche Gesellschaft für Ernährung, Österreichische Gesellschaft für Ernährung und Schweizerische Gesellschaft für Ernährung, \textit{D-A-CH-Referenzwerte für die Nährstoffzufuhr}, 2.~Aufl. Bonn: DGE, 2015.
+\bibitem{ritter} Open Food Facts, „Schokolade Ritter Sport Alpenmilch – 100\,g (EAN 4000417601810)“. [Online]. Verfügbar: https://world.openfoodfacts.org/product/4000417601810 [Zugriff: 14.12.2026].
+\bibitem{stiegl} Open Food Facts, „Goldbräu – Stiegl – 0,5\,l (EAN 90034107)“. [Online]. Verfügbar: https://world.openfoodfacts.org/product/90034107 [Zugriff: 14.12.2026].
+\end{thebibliography}
+
+\section*{formelzeichen.}
+\addcontentsline{toc}{section}{Formelzeichen}
+{\small
+\begin{tabular}{@{}lll@{\hspace{2em}}lll@{}}
+$A$ & Amplitude des HF-Abfalls & \si{\per\minute} & $m$ & Körpermasse & kg \\
+$a$ & Alter & Jahre & $N$ & ADC-Wert & Counts \\
+$c_0\ldots c_3$ & Regressionskoeffizienten & -- & $n$ & Anzahl RR-Intervalle & -- \\
+$E$, $E_\mathrm{G}$ & Energie, Grundumsatz pro Tag & kJ, kcal & $\mathrm{PAL}$ & Aktivitätsfaktor & -- \\
+$\Edot$ & Energieumsatz & \si{\kilo\joule\per\minute} & $\TRR$ & RR-Intervall & s \\
+$f_c$ & Grenzfrequenz & Hz & $t$ & Zeit & s \\
+$\fH$ & Herzfrequenz & \si{\per\minute} & $\dot V$ & Herzzeitvolumen & \si{\litre\per\minute} \\
+$\dfH$ & Netto-Herzfrequenz & \si{\per\minute} & $V_\mathrm{S}$ & Schlagvolumen & l \\
+$f_\infty$ & Endwert des HF-Abfalls & \si{\per\minute} & $W_n$ & normierte Grenzfrequenz & -- \\
+$f_s$ & Abtastrate & Hz & $\tau$ & Zeitkonstante & s \\
+$h$ & Körpergröße & cm & & & \\
+\end{tabular}}
+
+\addcontentsline{toc}{section}{Abbildungsverzeichnis}
+\listoffigures
+\addcontentsline{toc}{section}{Tabellenverzeichnis}
+\listoftables
+
+\end{document}
